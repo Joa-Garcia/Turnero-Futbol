@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Software de Gestión - Canchas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-900 text-white font-sans p-2 sm:p-4 min-h-screen">
+
+  <div class="max-w-2xl mx-auto bg-gray-800 p-4 sm:p-6 rounded-2xl shadow-2xl border border-gray-700">
+    <h1 class="text-2xl font-bold text-green-400 text-center mb-4">⚽ Software ERP Canchas</h1>
+
+    <!-- FORM LOGIN -->
+    <div id="formLogin" class="space-y-4">
+      <div>
+        <label class="block text-sm font-medium mb-1">Seleccionar Complejo</label>
+        <select id="complejoAdmin" class="w-full bg-gray-700 rounded-lg p-2.5 text-white border border-gray-600">
+          <option value="DePrimera">DePrimera</option>
+          <option value="3erTiempo">3erTiempo</option>
+          <option value="Devolea">Devolea</option>
+          <option value="Campati">Campati</option>
+          <option value="Felix Futsal">Felix Futsal</option>
+          <option value="Pura Magia">Pura Magia</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">PIN de Acceso</label>
+        <input type="password" id="pinAdmin" placeholder="PIN de contraseña" class="w-full bg-gray-700 rounded-lg p-2.5 text-white border border-gray-600">
+      </div>
+      <button onclick="cargarSoftware()" class="w-full bg-green-500 hover:bg-green-600 font-bold py-3 rounded-xl transition">Ingresar al Sistema</button>
+      <div id="msgError" class="text-red-400 text-center text-sm hidden"></div>
+    </div>
+
+    <!-- PANEL PRINCIPAL SOFTWARE -->
+    <div id="vistaSoftware" class="hidden space-y-4">
+      <div class="flex justify-between items-center border-b border-gray-700 pb-3">
+        <div>
+          <h2 id="tituloComplejo" class="text-xl font-bold text-yellow-400"></h2>
+          <!-- BADGE ALERTA STOCK -->
+          <div id="badgeAlertaStock" class="hidden text-xs text-red-400 font-bold flex items-center gap-1 mt-0.5">
+            <span>⚠️</span> <span id="numAlertasStock">0</span> productos con Stock Crítico
+          </div>
+        </div>
+        <button onclick="location.reload()" class="text-xs bg-red-600 hover:bg-red-700 px-3 py-1.5 rounded-lg font-bold">Cerrar Sesión</button>
+      </div>
+
+      <!-- BOTONES DE NAVEGACIÓN -->
+      <div class="grid grid-cols-3 gap-1 bg-gray-700 p-1 rounded-xl text-xs font-bold text-center">
+        <button id="btnTab1" onclick="cambiarTab('cantina')" class="py-2.5 rounded-lg bg-green-600 text-white relative">
+          🍺 Cantina / Stock
+          <span id="dotAlerta" class="hidden absolute -top-1 -right-1 bg-red-500 text-white text-[9px] w-4 h-4 rounded-full flex items-center justify-center animate-pulse">!</span>
+        </button>
+        <button id="btnTab2" onclick="cambiarTab('turnos')" class="py-2.5 rounded-lg text-gray-300">📅 Turnos</button>
+        <button id="btnTab3" onclick="solicitarAccesoBalance()" class="py-2.5 rounded-lg text-gray-300 flex justify-center items-center gap-1">🔒 Balance</button>
+      </div>
+
+      <!-- SECCIÓN 1: CANTINA Y STOCK -->
+      <div id="tabCantina" class="space-y-4">
+        <!-- BANNER PEDIDO REPOSICIÓN WHATSAPP -->
+        <div id="bannerPedidoWhatsApp" class="hidden bg-red-900/40 border border-red-500/50 p-3 rounded-xl flex justify-between items-center">
+          <div>
+            <p class="font-bold text-xs text-red-300">⚠️ Productos con stock bajo</p>
+            <p class="text-[11px] text-gray-300">Generá la lista para hacer el pedido al proveedor.</p>
+          </div>
+          <button onclick="enviarPedidoProveedor()" class="bg-green-600 hover:bg-green-700 text-white font-bold text-xs px-3 py-2 rounded-lg flex items-center gap-1">
+            💬 Pedir x WhatsApp
+          </button>
+        </div>
+
+        <!-- FORM NUEVO PRODUCTO / EDITAR -->
+        <div class="bg-gray-700/50 p-3.5 rounded-xl border border-gray-600 space-y-2">
+          <div class="flex justify-between items-center">
+            <h3 class="font-bold text-sm text-green-400" id="tituloFormProd">➕ Cargar / Modificar Producto</h3>
+            <span class="text-[10px] text-gray-400">Edita precio o suma stock</span>
+          </div>
+          <input type="hidden" id="prodIdHidden" value="">
+          <div class="grid grid-cols-3 gap-2">
+            <input type="text" id="prodNombre" placeholder="Producto" class="bg-gray-700 text-xs p-2 rounded border border-gray-600">
+            <input type="number" id="prodPrecio" placeholder="Precio $" class="bg-gray-700 text-xs p-2 rounded border border-gray-600">
+            <input type="number" id="prodStock" placeholder="Stock a agregar" class="bg-gray-700 text-xs p-2 rounded border border-gray-600">
+          </div>
+          <button onclick="guardarProducto()" class="w-full bg-green-600 hover:bg-green-700 text-xs font-bold py-2 rounded">Guardar / Actualizar Producto</button>
+        </div>
+
+        <!-- LISTA STOCK / VENTA -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold text-gray-400">Inventario y Ventas Rápida:</h4>
+          <div id="listaCantina" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- SECCIÓN 2: RESERVAS DE CANCHA -->
+      <div id="tabTurnos" class="hidden space-y-3">
+        <div id="listaTurnos" class="space-y-2"></div>
+      </div>
+
+      <!-- MODAL DE BLOQUEO DE BALANCE -->
+      <div id="modalBloqueoBalance" class="bg-gray-700/80 p-6 rounded-2xl text-center space-y-3 border border-yellow-500/50">
+        <span class="text-4xl">🔐</span>
+        <h3 class="font-bold text-lg text-yellow-400">Área Financiera Protegida</h3>
+        <p class="text-xs text-gray-300">Ingresá nuevamente la contraseña para desbloquear métricas y ganancias:</p>
+        <input type="password" id="pinBalanceInput" placeholder="PIN de Seguridad" class="w-full bg-gray-800 text-center text-lg p-2.5 rounded-lg border border-gray-600 font-bold">
+        <button onclick="desbloquearBalance()" class="w-full bg-yellow-500 hover:bg-yellow-600 text-gray-900 font-bold py-2.5 rounded-lg">Ver Balance y Reportes</button>
+        <p id="errPinBalance" class="text-xs text-red-400 hidden">PIN Incorrecto</p>
+      </div>
+
+      <!-- SECCIÓN 3: BALANCE Y GRÁFICOS (PROTEGIDO) -->
+      <div id="tabBalance" class="hidden space-y-4">
+        <div class="grid grid-cols-2 gap-2 text-center">
+          <div class="bg-gray-700/80 p-3 rounded-xl border border-blue-500/30">
+            <span class="text-xs text-gray-400 block">⚽ Ingreso Canchas</span>
+            <span id="txtIngresoCanchas" class="text-base font-bold text-blue-400">$0</span>
+          </div>
+          <div class="bg-gray-700/80 p-3 rounded-xl border border-green-500/30">
+            <span class="text-xs text-gray-400 block">🍺 Ingreso Cantina</span>
+            <span id="txtIngresoCantina" class="text-base font-bold text-green-400">$0</span>
+          </div>
+          <div class="bg-gray-700/80 p-3 rounded-xl border border-red-500/30">
+            <span class="text-xs text-gray-400 block">💸 Total Gastos</span>
+            <span id="txtTotalGastos" class="text-base font-bold text-red-400">$0</span>
+          </div>
+          <div class="bg-gray-700/80 p-3 rounded-xl border border-yellow-500/50">
+            <span class="text-xs text-gray-400 block">💰 Ganancia Neta</span>
+            <span id="txtGananciaNeta" class="text-base font-bold text-yellow-400">$0</span>
+          </div>
+        </div>
+
+        <div class="bg-gray-700/50 p-3 rounded-xl border border-gray-600 space-y-2">
+          <h3 class="font-bold text-xs text-yellow-400">📊 Evolución Semanal de Ingresos</h3>
+          <div class="relative h-48">
+            <canvas id="chartFinanzas"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-gray-700/50 p-3 rounded-xl border border-gray-600 space-y-2">
+          <h3 class="font-bold text-xs text-green-400">🔥 Productos Más Vendidos (Cantina)</h3>
+          <div id="topProductos" class="space-y-2"></div>
+        </div>
+
+        <div class="bg-gray-700/50 p-3 rounded-xl border border-gray-600 space-y-2">
+          <h3 class="font-bold text-xs text-red-400">➖ Registrar Nuevo Gasto</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" id="gastoConcepto" placeholder="Ej: Luz / Mantenimiento" class="bg-gray-700 text-xs p-2 rounded border border-gray-600">
+            <input type="number" id="gastoMonto" placeholder="Monto $" class="bg-gray-700 text-xs p-2 rounded border border-gray-600">
+          </div>
+          <button onclick="guardarGasto()" class="w-full bg-red-600 hover:bg-red-700 text-xs font-bold py-2 rounded">Registrar Gasto</button>
+        </div>
+
+        <div class="space-y-1">
+          <h4 class="text-xs font-bold text-gray-400">Historial Egresos:</h4>
+          <div id="listaGastos" class="space-y-1 text-xs max-h-32 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyNKKM9DPkD8qglrN2iRYQjob8q3ORns76EnJK36JJ-eKMwQeptiUzHkzFr5JzgP_mjeg/exec";
+    let sesion = {};
+    let db = { turnos: [], productos: [], ventasCantina: [], gastos: [] };
+    let balanceDesbloqueado = false;
+    let myChart = null;
+
+    const STOCK_LIMITE_ALERTA = 20;
+
+    function cargarSoftware() {
+      sesion.complejo = document.getElementById("complejoAdmin").value;
+      sesion.pin = document.getElementById("pinAdmin").value;
+
+      callAPI(`action=getSoftwareData&complejo=${encodeURIComponent(sesion.complejo)}&pin=${encodeURIComponent(sesion.pin)}`, (resp) => {
+        if (resp.result === "success") {
+          db = resp;
+          document.getElementById("formLogin").classList.add("hidden");
+          document.getElementById("vistaSoftware").classList.remove("hidden");
+          document.getElementById("tituloComplejo").innerText = sesion.complejo;
+          renderAll();
+        } else {
+          document.getElementById("msgError").innerText = resp.message;
+          document.getElementById("msgError").classList.remove("hidden");
+        }
+      });
+    }
+
+function solicitarAccesoBalance() {
+  cambiarTab('balance');
+  if (!balanceDesbloqueado) {
+    document.getElementById("modalBloqueoBalance").classList.remove("hidden");
+    document.getElementById("tabBalance").classList.add("hidden");
+    document.getElementById("pinBalanceInput").value = ""; // Limpia el PIN ingresado previamente
+    document.getElementById("errPinBalance").classList.add("hidden"); // Oculta mensajes de error previos
+  } else {
+    document.getElementById("modalBloqueoBalance").classList.add("hidden");
+    document.getElementById("tabBalance").classList.remove("hidden");
+    renderBalanceGraficos();
+  }
+}
+
+function cambiarTab(tab) {
+  // Si nos vamos de la pestaña 'balance', volvemos a bloquear el acceso
+  if (tab !== 'balance') {
+    balanceDesbloqueado = false;
+  }
+
+  document.getElementById("tabCantina").classList.add("hidden");
+  document.getElementById("tabTurnos").classList.add("hidden");
+  document.getElementById("tabBalance").classList.add("hidden");
+  document.getElementById("modalBloqueoBalance").classList.add("hidden");
+
+  document.getElementById("btnTab1").className = "py-2.5 rounded-lg text-gray-300 relative";
+  document.getElementById("btnTab2").className = "py-2.5 rounded-lg text-gray-300";
+  document.getElementById("btnTab3").className = "py-2.5 rounded-lg text-gray-300 flex justify-center items-center gap-1";
+
+  if (tab === 'cantina') {
+    document.getElementById("tabCantina").classList.remove("hidden");
+    document.getElementById("btnTab1").className = "py-2.5 rounded-lg bg-green-600 text-white font-bold relative";
+  } else if (tab === 'turnos') {
+    document.getElementById("tabTurnos").classList.remove("hidden");
+    document.getElementById("btnTab2").className = "py-2.5 rounded-lg bg-green-600 text-white font-bold";
+  } else if (tab === 'balance') {
+    document.getElementById("btnTab3").className = "py-2.5 rounded-lg bg-yellow-500 text-gray-900 font-bold flex justify-center items-center gap-1";
+  }
+}
+
+    function desbloquearBalance() {
+      const inputPin = document.getElementById("pinBalanceInput").value;
+      callAPI(`action=verificarPinBalance&complejo=${encodeURIComponent(sesion.complejo)}&pin=${encodeURIComponent(inputPin)}`, (resp) => {
+        if (resp.result === "success") {
+          balanceDesbloqueado = true;
+          document.getElementById("modalBloqueoBalance").classList.add("hidden");
+          document.getElementById("tabBalance").classList.remove("hidden");
+          renderBalanceGraficos();
+        } else {
+          document.getElementById("errPinBalance").classList.remove("hidden");
+        }
+      });
+    }
+
+    function renderAll() {
+      const productosBajoStock = db.productos.filter(p => Number(p.stock) <= STOCK_LIMITE_ALERTA);
+      
+      if (productosBajoStock.length > 0) {
+        document.getElementById("badgeAlertaStock").classList.remove("hidden");
+        document.getElementById("numAlertasStock").innerText = productosBajoStock.length;
+        document.getElementById("dotAlerta").classList.remove("hidden");
+        document.getElementById("bannerPedidoWhatsApp").classList.remove("hidden");
+      } else {
+        document.getElementById("badgeAlertaStock").classList.add("hidden");
+        document.getElementById("dotAlerta").classList.add("hidden");
+        document.getElementById("bannerPedidoWhatsApp").classList.add("hidden");
+      }
+
+      const prodOrdenados = [...db.productos].sort((a, b) => Number(a.stock) - Number(b.stock));
+
+      const divC = document.getElementById("listaCantina");
+      divC.innerHTML = prodOrdenados.map(p => {
+        const esBajo = Number(p.stock) <= STOCK_LIMITE_ALERTA;
+        return `
+          <div class="${esBajo ? 'bg-red-950/40 border-red-500/70' : 'bg-gray-700 border-gray-600'} p-3 rounded-xl border flex justify-between items-center transition">
+            <div>
+              <div class="flex items-center gap-2">
+                <p class="font-bold text-sm text-yellow-300">${p.nombre}</p>
+                ${esBajo ? '<span class="bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">⚠️ STOCK BAJO</span>' : ''}
+              </div>
+              <p class="text-xs text-gray-300">$${p.precio} | Stock: <span class="${esBajo ? 'text-red-400 font-extrabold text-sm' : 'text-green-400'}">${p.stock} u.</span></p>
+            </div>
+            <div class="flex gap-1.5 items-center">
+              <button onclick="prepararEdicion('${p.id}', '${p.nombre}', ${p.precio}, ${p.stock})" class="bg-gray-600 hover:bg-gray-500 px-2 py-1.5 text-xs font-bold rounded" title="Editar">✏️</button>
+              <button onclick="eliminarProd('${p.id}', '${p.nombre}')" class="bg-red-700 hover:bg-red-800 px-2 py-1.5 text-xs font-bold rounded" title="Eliminar">🗑️</button>
+              <button onclick="venderProd('${p.id}')" class="bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-bold rounded">⚡ Vender 1</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const divT = document.getElementById("listaTurnos");
+      divT.innerHTML = db.turnos.map(t => `
+        <div class="bg-gray-700 p-3 rounded-xl border border-gray-600 text-xs space-y-1">
+          <div class="flex justify-between font-bold text-yellow-400"><span>${t.cancha} - ${t.hora}</span><span>${t.fecha}</span></div>
+          <p>👤 ${t.cliente} (${t.modo}) - Valor: $${t.precio}</p>
+          <button onclick="cancelarTurno('${t.id}')" class="w-full bg-red-600 text-white font-bold py-1 rounded mt-1">❌ Cancelar Turno</button>
+        </div>
+      `).join('');
+
+      if (balanceDesbloqueado) renderBalanceGraficos();
+    }
+
+    function prepararEdicion(id, nombre, precio, stockActual) {
+      document.getElementById("prodIdHidden").value = id;
+      document.getElementById("prodNombre").value = nombre;
+      document.getElementById("prodPrecio").value = precio;
+      document.getElementById("prodStock").value = stockActual;
+      document.getElementById("prodStock").placeholder = "Stock total";
+      document.getElementById("prodNombre").focus();
+    }
+
+    function eliminarProd(id, nombre) {
+      if (!confirm(`¿Borrar definitivamente "${nombre}"?`)) return;
+      callAPI(`action=eliminarProducto&complejo=${encodeURIComponent(sesion.complejo)}&id=${id}`, () => cargarSoftware());
+    }
+
+    function enviarPedidoProveedor() {
+      const faltantes = db.productos.filter(p => Number(p.stock) <= STOCK_LIMITE_ALERTA);
+      if (faltantes.length === 0) return alert("No hay productos con stock bajo por ahora.");
+
+      let msg = `🛒 *PEDIDO DE REPOSICIÓN CANTINA - ${sesion.complejo}*\n\n`;
+      msg += `Hola! Necesitamos reponer los siguientes artículos con stock bajo:\n\n`;
+      faltantes.forEach(p => {
+        msg += `• *${p.nombre}*: Quedan *${p.stock}* unidades\n`;
+      });
+      msg += `\nMuchas gracias!`;
+
+      const url = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank');
+    }
+
+    function renderBalanceGraficos() {
+      const totalCanchas = db.turnos.reduce((acc, t) => acc + Number(t.precio || 0), 0);
+      const totalCantina = db.ventasCantina.reduce((acc, v) => acc + Number(v.monto || 0), 0);
+      const totalGastos = db.gastos.reduce((acc, g) => acc + Number(g.monto || 0), 0);
+      const gananciaNeta = (totalCanchas + totalCantina) - totalGastos;
+
+      document.getElementById("txtIngresoCanchas").innerText = `$${totalCanchas.toLocaleString()}`;
+      document.getElementById("txtIngresoCantina").innerText = `$${totalCantina.toLocaleString()}`;
+      document.getElementById("txtTotalGastos").innerText = `$${totalGastos.toLocaleString()}`;
+      document.getElementById("txtGananciaNeta").innerText = `$${gananciaNeta.toLocaleString()}`;
+
+      document.getElementById("listaGastos").innerHTML = db.gastos.map(g => `<div class="flex justify-between bg-gray-700 p-1.5 rounded"><span>${g.concepto} (${g.fecha})</span><span class="font-bold text-red-400">-$${g.monto}</span></div>`).join('');
+
+      const prodOrdenados = [...db.productos].sort((a, b) => Number(b.vendidos) - Number(a.vendidos)).slice(0, 3);
+      const maxVend = Math.max(...db.productos.map(p => Number(p.vendidos)), 1);
+      
+      document.getElementById("topProductos").innerHTML = prodOrdenados.map(p => `
+        <div class="space-y-1 text-xs">
+          <div class="flex justify-between"><span>${p.nombre}</span><span class="font-bold text-yellow-400">${p.vendidos} vendidos</span></div>
+          <div class="w-full bg-gray-800 rounded-full h-2">
+            <div class="bg-green-500 h-2 rounded-full" style="width: ${(Number(p.vendidos) / maxVend) * 100}%"></div>
+          </div>
+        </div>
+      `).join('');
+
+      renderChart(totalCanchas, totalCantina, totalGastos);
+    }
+
+    function renderChart(canchas, cantina, gastos) {
+      const ctx = document.getElementById('chartFinanzas').getContext('2d');
+      if (myChart) myChart.destroy();
+
+      myChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Canchas', 'Cantina', 'Gastos'],
+          datasets: [{
+            label: 'Monto ($)',
+            data: [canchas, cantina, gastos],
+            backgroundColor: ['#3b82f6', '#10b981', '#ef4444'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { ticks: { color: '#9ca3af' } }, x: { ticks: { color: '#9ca3af' } } }
+        }
+      });
+    }
+
+    function guardarGasto() {
+      const concepto = document.getElementById("gastoConcepto").value;
+      const monto = document.getElementById("gastoMonto").value;
+      if (!concepto || !monto) return alert("Completá todos los campos.");
+
+      callAPI(`action=agregarGasto&complejo=${encodeURIComponent(sesion.complejo)}&concepto=${encodeURIComponent(concepto)}&monto=${monto}`, () => {
+        document.getElementById("gastoConcepto").value = "";
+        document.getElementById("gastoMonto").value = "";
+        cargarSoftware();
+      });
+    }
+
+    function guardarProducto() {
+      const prodId = document.getElementById("prodIdHidden").value;
+      const nombre = document.getElementById("prodNombre").value.trim();
+      const precio = document.getElementById("prodPrecio").value;
+      const stockInput = document.getElementById("prodStock").value;
+
+      if (!nombre || !precio) return alert("Por favor ingresá nombre y precio.");
+
+      let urlParams = `action=guardarProducto&complejo=${encodeURIComponent(sesion.complejo)}&nombre=${encodeURIComponent(nombre)}&precio=${precio}&stock=${stockInput || 0}`;
+      if (prodId) {
+        urlParams += `&id=${prodId}`;
+      }
+
+      callAPI(urlParams, () => {
+        limpiarFormProducto();
+        cargarSoftware();
+      });
+    }
+
+    function limpiarFormProducto() {
+      document.getElementById("prodIdHidden").value = "";
+      document.getElementById("prodNombre").value = "";
+      document.getElementById("prodPrecio").value = "";
+      document.getElementById("prodStock").value = "";
+      document.getElementById("prodStock").placeholder = "Stock a agregar";
+    }
+
+    function venderProd(id) {
+      callAPI(`action=venderProducto&complejo=${encodeURIComponent(sesion.complejo)}&id=${id}&cantidad=1`, () => cargarSoftware());
+    }
+
+    function cancelarTurno(id) {
+      if (!confirm("¿Cancelar este turno?")) return;
+      callAPI(`action=cancelarTurno&complejo=${encodeURIComponent(sesion.complejo)}&id=${id}`, () => cargarSoftware());
+    }
+
+    function callAPI(queryParams, callback) {
+      const script = document.createElement("script");
+      const cbName = "cb_" + new Date().getTime();
+      window[cbName] = (data) => { script.remove(); delete window[cbName]; callback(data); };
+      script.src = `${SCRIPT_URL}?${queryParams}&callback=${cbName}&t=${new Date().getTime()}`;
+      document.body.appendChild(script);
+    }
+  </script>
+</body>
+</html>
